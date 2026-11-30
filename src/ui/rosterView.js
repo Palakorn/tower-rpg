@@ -207,8 +207,8 @@
 
     App.openModal(`
       <div class="eval-modal-header">
-        <div>
-          <h3 style="margin:0;">📊 ผลประเมินเด็ค: ${App.escapeHtml(character.name)}</h3>
+        <div style="min-width:0;">
+          <h3 style="margin:0; overflow-wrap:anywhere;">📊 ผลประเมินเด็ค: ${App.escapeHtml(character.name)}</h3>
           <div class="muted" style="font-size:0.84rem; margin-top:4px;">
             Main: ${counts.main ?? '-'} ใบ · Extra: ${counts.extra ?? '-'} ใบ · Side: ${counts.side ?? '-'} ใบ ·
             กฎ: <strong>${App.escapeHtml(getFormatBadgeLabel(ev.format, DeckEvaluator))}</strong>
@@ -242,8 +242,8 @@
       </div>
 
       <div class="form-row" style="justify-content:space-between; margin-bottom:0;">
-        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-          <select id="modalEvalFormatSelect">
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; max-width:100%;">
+          <select id="modalEvalFormatSelect" style="max-width:100%;">
             <option value="NONE" ${selectedFormat === 'NONE' ? 'selected' : ''}>ไม่เช็ค Banlist (No Banlist)</option>
             <option value="OCG" ${selectedFormat === 'OCG' ? 'selected' : ''}>เช็ค Banlist OCG</option>
             <option value="TCG" ${selectedFormat === 'TCG' ? 'selected' : ''}>เช็ค Banlist TCG</option>
@@ -309,7 +309,7 @@
               : '';
             return `
           <tr>
-            <td><strong>${App.escapeHtml(c.name)}</strong></td>
+            <td class="roster-name-cell"><strong>${App.escapeHtml(c.name)}</strong></td>
             <td>
               <select class="roster-inline-select badge-${currentRole}" data-roster-role="${c.id}" aria-label="บทบาทของ ${App.escapeHtml(
                 c.name
@@ -324,11 +324,13 @@
                 ${floorSelectOptions}
               </select>
             </td>
-            <td>${hasYdk ? '✅ มี .ydk' : '—'}</td>
+            <td class="roster-ydk-cell">${hasYdk ? '✅ มี .ydk' : '—'}</td>
             <td>${renderEvalCellHtml(c, App, DeckEvaluator)}</td>
-            <td style="display:flex; gap:6px; flex-wrap:wrap;">
-              ${evalBtnHtml}
-              <button class="btn btn-sm btn-danger" data-del-roster="${c.id}">ลบ</button>
+            <td>
+              <div class="roster-actions">
+                ${evalBtnHtml}
+                <button type="button" class="btn btn-sm btn-danger" data-del-roster="${c.id}">ลบ</button>
+              </div>
             </td>
           </tr>
         `;
@@ -337,82 +339,94 @@
       : `<tr><td colspan="6" class="muted">ยังไม่มีตัวละครในคลัง (สามารถเพิ่มทีละคน หรือ Bulk Import ไฟล์ .ydk หลายไฟล์พร้อมกันได้)</td></tr>`;
 
     container.innerHTML = `
-      <div class="card">
-        <h3 class="card-title">
-          <span>⚙️ เกณฑ์ประเมินความเก่ง Deck (.ydk)</span>
-          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-            <label for="rosterEvalFormatSelect" class="muted" style="font-size:0.85rem;">Banlist:</label>
-            <select id="rosterEvalFormatSelect">
-              <option value="NONE" ${activeFormat === 'NONE' ? 'selected' : ''}>ไม่เช็ค Banlist (No Banlist)</option>
-              <option value="OCG" ${activeFormat === 'OCG' ? 'selected' : ''}>เช็ค Banlist OCG</option>
-              <option value="TCG" ${activeFormat === 'TCG' ? 'selected' : ''}>เช็ค Banlist TCG</option>
+      <div class="roster-view">
+        <div class="card">
+          <h3 class="card-title">
+            <span>⚙️ เกณฑ์ประเมินความเก่ง Deck (.ydk)</span>
+            <div class="roster-toolbar-group">
+              <label for="rosterEvalFormatSelect" class="muted" style="font-size:0.85rem;">Banlist:</label>
+              <select id="rosterEvalFormatSelect">
+                <option value="NONE" ${activeFormat === 'NONE' ? 'selected' : ''}>ไม่เช็ค Banlist (No Banlist)</option>
+                <option value="OCG" ${activeFormat === 'OCG' ? 'selected' : ''}>เช็ค Banlist OCG</option>
+                <option value="TCG" ${activeFormat === 'TCG' ? 'selected' : ''}>เช็ค Banlist TCG</option>
+              </select>
+            </div>
+          </h3>
+          <p class="muted" style="margin:0;">
+            เมื่ออัปโหลดไฟล์ <code>.ydk</code> ระบบจะประเมินความเก่งเป็นคะแนน <strong>0–100 (เกรด S–D)</strong> จาก 5 แกนและการจำลองจั่วมือ 10,000 รอบอัตโนมัติ (ค่าเริ่มต้น: ไม่เช็ค Banlist)
+          </p>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">
+            <span>➕ เพิ่มตัวละครใหม่</span>
+            <div class="roster-header-actions">
+              <button class="btn btn-sm" id="exportRosterBtn">📥 Export Roster JSON</button>
+              <label class="btn btn-sm" style="cursor:pointer;">
+                📤 Import Roster JSON
+                <input type="file" id="importRosterJsonInput" accept=".json" style="display:none;" />
+              </label>
+            </div>
+          </h3>
+          <div class="form-row roster-form-row">
+            <input type="text" id="rosterNameInput" class="roster-name-input" placeholder="ชื่อตัวละคร (เช่น Yugi, Kaiba)" />
+            <select id="rosterRoleSelect" class="roster-select">
+              <option value="guard">Guard (ทหารเฝ้ายาม)</option>
+              <option value="miniboss">Mini-boss (มินิบอส)</option>
+              <option value="boss">Boss (บอสประจำชั้น)</option>
             </select>
+            <select id="rosterFloorSelect" class="roster-select">${floorOptions}</select>
+            <input type="file" id="rosterSingleYdk" class="roster-file-input" accept=".ydk" />
+            <button class="btn btn-primary" id="addRosterBtn">เพิ่มตัวละคร</button>
           </div>
-        </h3>
-        <p class="muted" style="margin:0;">
-          เมื่ออัปโหลดไฟล์ <code>.ydk</code> ระบบจะประเมินความเก่งเป็นคะแนน <strong>0–100 (เกรด S–D)</strong> จาก 5 แกนและการจำลองจั่วมือ 10,000 รอบอัตโนมัติ (ค่าเริ่มต้น: ไม่เช็ค Banlist)
-        </p>
-      </div>
+        </div>
 
-      <div class="card">
-        <h3 class="card-title">
-          <span>➕ เพิ่มตัวละครใหม่</span>
-          <div style="display:flex; gap:6px;">
-            <button class="btn btn-sm" id="exportRosterBtn">📥 Export Roster JSON</button>
-            <label class="btn btn-sm" style="cursor:pointer;">
-              📤 Import Roster JSON
-              <input type="file" id="importRosterJsonInput" accept=".json" style="display:none;" />
-            </label>
+        <div class="card">
+          <h3 class="card-title">📦 Bulk Import ไฟล์ .ydk ทีละหลายไฟล์</h3>
+          <p class="muted">ระบบจะใช้ชื่อไฟล์เป็นชื่อตัวละครอัตโนมัติ (เช่น <code>Kaiba_DM.ydk</code> → <code>Kaiba_DM</code>) และประเมินคะแนนให้ทุกไฟล์ที่มีการ์ดครบ</p>
+          <div class="form-row roster-form-row">
+            <select id="bulkRoleSelect" class="roster-select">
+              <option value="guard">Guard</option>
+              <option value="miniboss">Mini-boss</option>
+              <option value="boss">Boss</option>
+            </select>
+            <select id="bulkFloorSelect" class="roster-select">${floorOptions}</select>
+            <input type="file" id="bulkYdkInput" class="roster-file-input" accept=".ydk" multiple />
+            <button class="btn btn-gold" id="runBulkImportBtn">นำเข้าทั้งหมด</button>
           </div>
-        </h3>
-        <div class="form-row">
-          <input type="text" id="rosterNameInput" placeholder="ชื่อตัวละคร (เช่น Yugi, Kaiba)" style="flex:1; min-width:180px;" />
-          <select id="rosterRoleSelect">
-            <option value="guard">Guard (ทหารเฝ้ายาม)</option>
-            <option value="miniboss">Mini-boss (มินิบอส)</option>
-            <option value="boss">Boss (บอสประจำชั้น)</option>
-          </select>
-          <select id="rosterFloorSelect">${floorOptions}</select>
-          <input type="file" id="rosterSingleYdk" accept=".ydk" />
-          <button class="btn btn-primary" id="addRosterBtn">เพิ่มตัวละคร</button>
         </div>
-      </div>
 
-      <div class="card">
-        <h3 class="card-title">📦 Bulk Import ไฟล์ .ydk ทีละหลายไฟล์</h3>
-        <p class="muted">ระบบจะใช้ชื่อไฟล์เป็นชื่อตัวละครอัตโนมัติ (เช่น <code>Kaiba_DM.ydk</code> → <code>Kaiba_DM</code>) และประเมินคะแนนให้ทุกไฟล์ที่มีการ์ดครบ</p>
-        <div class="form-row">
-          <select id="bulkRoleSelect">
-            <option value="guard">Guard</option>
-            <option value="miniboss">Mini-boss</option>
-            <option value="boss">Boss</option>
-          </select>
-          <select id="bulkFloorSelect">${floorOptions}</select>
-          <input type="file" id="bulkYdkInput" accept=".ydk" multiple />
-          <button class="btn btn-gold" id="runBulkImportBtn">นำเข้าทั้งหมด</button>
+        <div class="card">
+          <h3 class="card-title">
+            <span>👥 รายชื่อตัวละครทั้งหมด (${roster.length} คน)</span>
+            <button class="btn btn-sm" id="reevalAllRosterBtn" ${
+              roster.some((c) => c.ydkRaw && String(c.ydkRaw).trim()) ? '' : 'disabled'
+            }>🔄 ประเมินทั้งหมดใหม่</button>
+          </h3>
+          <div class="roster-table-wrap">
+            <table class="roster-table">
+              <colgroup>
+                <col class="roster-col-name" />
+                <col class="roster-col-role" />
+                <col class="roster-col-floor" />
+                <col class="roster-col-ydk" />
+                <col class="roster-col-eval" />
+                <col class="roster-col-actions" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>ชื่อ</th>
+                  <th>บทบาท</th>
+                  <th>ชั้นที่สังกัด</th>
+                  <th>Deck (.ydk)</th>
+                  <th>คะแนนประเมิน (0–100)</th>
+                  <th>จัดการ</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
         </div>
-      </div>
-
-      <div class="card">
-        <h3 class="card-title">
-          <span>👥 รายชื่อตัวละครทั้งหมด (${roster.length} คน)</span>
-          <button class="btn btn-sm" id="reevalAllRosterBtn" ${
-            roster.some((c) => c.ydkRaw && String(c.ydkRaw).trim()) ? '' : 'disabled'
-          }>🔄 ประเมินทั้งหมดใหม่</button>
-        </h3>
-        <table>
-          <thead>
-            <tr>
-              <th>ชื่อ</th>
-              <th>บทบาท</th>
-              <th>ชั้นที่สังกัด</th>
-              <th>Deck (.ydk)</th>
-              <th>คะแนนประเมิน (0–100)</th>
-              <th>จัดการ</th>
-            </tr>
-          </thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
       </div>
     `;
 
@@ -601,9 +615,26 @@
     });
 
     container.querySelectorAll('[data-del-roster]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        await db.roster.delete(Number(btn.dataset.delRoster));
-        App.renderCurrentView();
+      btn.addEventListener('click', () => {
+        const id = Number(btn.dataset.delRoster);
+        const char = rosterById.get(id);
+        const charName = char ? char.name : `#${id}`;
+        const ConfirmModal = root.YgoTower.ConfirmModal;
+        if (!ConfirmModal || typeof ConfirmModal.openConfirmModal !== 'function') {
+          return;
+        }
+        ConfirmModal.openConfirmModal({
+          App,
+          title: '⚠️ ยืนยันการลบตัวละคร',
+          message: `ต้องการลบตัวละคร "${charName}" ออกจากคลังใช่หรือไม่?`,
+          details: 'การลบจะนำตัวละครนี้ออกจากคลังถาวร (ไม่สามารถกู้คืนได้)',
+          confirmLabel: 'ลบตัวละคร',
+          onConfirm: async () => {
+            await db.roster.delete(id);
+            App.showToast(`ลบตัวละคร "${charName}" แล้ว`);
+            await App.renderCurrentView();
+          },
+        });
       });
     });
   }

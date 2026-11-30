@@ -415,7 +415,7 @@
               <button class="btn btn-sm btn-gold" id="exportRecipeYdkBtn">📥 Export .ydk</button>
               <button class="btn btn-sm btn-gold" id="exportRecipeYdkeBtn">📥 Export YDKE</button>
               <button class="btn btn-sm btn-gold" id="exportRecipePlaintextBtn">📥 Export Plaintext</button>
-              <button class="btn btn-sm btn-danger" id="deleteRecipeBtn">🗑️ ลบ</button>
+              <button type="button" class="btn btn-sm btn-danger" id="deleteRecipeBtn">🗑️ ลบ</button>
             </div>
           </div>
 
@@ -763,11 +763,24 @@
         });
       });
 
-      document.getElementById('deleteRecipeBtn').addEventListener('click', async () => {
-        await DB.deleteRecipe(activeRecipe.id);
-        App.showToast(`ลบ Recipe "${activeRecipe.name}" แล้ว`);
-        selectedRecipeId = null;
-        renderRecipesView(container, state);
+      document.getElementById('deleteRecipeBtn').addEventListener('click', () => {
+        const ConfirmModal = root.YgoTower.ConfirmModal;
+        if (!ConfirmModal || typeof ConfirmModal.openConfirmModal !== 'function') {
+          return;
+        }
+        ConfirmModal.openConfirmModal({
+          App,
+          title: '⚠️ ยืนยันการลบ Recipe',
+          message: `ต้องการลบ Recipe "${activeRecipe.name}" ใช่หรือไม่?`,
+          details: 'การลบจะนำ Recipe นี้ออกจากระบบถาวร (ไม่สามารถกู้คืนได้)',
+          confirmLabel: 'ลบ Recipe',
+          onConfirm: async () => {
+            await DB.deleteRecipe(activeRecipe.id);
+            App.showToast(`ลบ Recipe "${activeRecipe.name}" แล้ว`);
+            selectedRecipeId = null;
+            await renderRecipesView(container, state);
+          },
+        });
       });
 
       container.querySelectorAll('[data-recipe-card]').forEach((tile) => {

@@ -1850,6 +1850,8 @@ body.battle-fx-shake {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .eval-grade-badge {
@@ -1975,7 +1977,96 @@ body.battle-fx-shake {
   }
 }
 
+.roster-view {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.roster-view input,
+.roster-view select {
+  max-width: 100%;
+}
+
+.roster-toolbar-group,
+.roster-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.roster-header-actions {
+  gap: 6px;
+}
+
+.roster-form-row > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.roster-name-input {
+  flex: 1 1 200px;
+  min-width: min(180px, 100%);
+}
+
+.roster-select {
+  flex: 0 1 auto;
+}
+
+.roster-file-input {
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.roster-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.roster-table {
+  width: 100%;
+  min-width: 820px;
+  table-layout: fixed;
+}
+
+.roster-table th,
+.roster-table td {
+  vertical-align: middle;
+}
+
+.roster-col-name { width: 20%; }
+.roster-col-role { width: 14%; }
+.roster-col-floor { width: 21%; }
+.roster-col-ydk { width: 12%; }
+.roster-col-eval { width: 18%; }
+.roster-col-actions { width: 15%; }
+
+.roster-name-cell {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.roster-ydk-cell {
+  white-space: nowrap;
+}
+
+.roster-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 .roster-inline-select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   padding: 4px 8px;
   font-size: 0.82rem;
   font-weight: 600;
@@ -1983,8 +2074,41 @@ body.battle-fx-shake {
   background: var(--surface-2);
   border: 1px solid var(--border);
   cursor: pointer;
+  text-overflow: ellipsis;
 }
 
 .roster-inline-select:hover:not(:disabled) {
   border-color: var(--primary);
+}
+
+@media (max-width: 640px) {
+  .roster-form-row > .btn,
+  .roster-form-row > .roster-select,
+  .roster-form-row > .roster-name-input,
+  .roster-form-row > .roster-file-input {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
+
+.modal-panel:has(.confirm-modal) {
+  max-width: 460px;
+}
+
+.confirm-modal-message {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.confirm-modal-details {
+  margin: 0;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.confirm-modal-actions {
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+  margin-bottom: 0;
 }
