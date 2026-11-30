@@ -75,12 +75,26 @@
         payoff: preset.payoff,
         requiresNS: false,
         lock: null,
+        isHighLevelBrick: false,
+        canNormalSummonPlay: false,
       };
     }
 
     const desc = raw.desc || '';
     const frame = (raw.frameType || raw.frame || '').toLowerCase();
-    const isExtra = ['fusion', 'synchro', 'xyz', 'link'].includes(frame);
+    const typeStr = (raw.type || '').toLowerCase();
+    const isExtra = /^(fusion|synchro|xyz|link)(_pendulum)?$/.test(frame);
+    const isSpellOrTrap =
+      frame === 'spell' || frame === 'trap' || typeStr.includes('spell') || typeStr.includes('trap');
+    const isMainMonster = !isExtra && !isSpellOrTrap && (frame !== '' || typeStr.includes('monster'));
+    const isPendulum = frame.includes('pendulum') || typeStr.includes('pendulum') || raw.scale != null;
+    const rawLevel = raw.level ?? null;
+    const level =
+      rawLevel !== null && rawLevel !== '' && Number.isFinite(Number(rawLevel)) ? Number(rawLevel) : null;
+    const canSelfSummonFromHand = /Special Summon this card \(?from your hand\)?/i.test(desc);
+    const canNoTributeNS = /Normal Summon[^.]*without Tributing/i.test(desc);
+    const cannotNS = /cannot be Normal Summoned\/Set/i.test(desc);
+
     let roles = 0;
     let impact = 0.5;
     let payoff = 0;
@@ -119,8 +133,15 @@
         roles |= ROLE.DRAW;
       }
 
-      // ตรวจ Garnet (ต้องอยู่ใน Deck เท่านั้น หรือใช้งานไม่ได้ถ้าอยู่บนมือ)
-      if (/while this card is in your Deck|cannot be Normal Summoned\/Set.*Must be Special Summoned by/i.test(desc) && roles === 0) {
+      // ตรวจ Garnet (ต้องอยู่ใน Deck เท่านั้น หรือใช้งานเดี่ยวๆ บนมือไม่ได้)
+      const isRitual = frame === 'ritual' || frame === 'ritual_pendulum';
+      if (roles === 0 && /while this card is in your Deck/i.test(desc)) {
+        roles |= ROLE.GARNET;
+      } else if (
+        isMainMonster &&
+        !(roles & (ROLE.STARTER | ROLE.EXTENDER | ROLE.HAND_TRAP | ROLE.DRAW)) &&
+        (isRitual || (cannotNS && !canSelfSummonFromHand))
+      ) {
         roles |= ROLE.GARNET;
       }
     }
@@ -145,7 +166,25 @@
       /If this card is Normal Summoned:/i.test(desc) &&
       !(roles & ROLE.EXTENDER);
 
-    return { roles, impact, payoff, requiresNS, lock };
+    // มอนสเตอร์เลเวล 5+ ที่ลงเองจากมือไม่ได้ และไม่ใช่ Pendulum (Tribute Brick)
+    const isHighLevelBrick =
+      isMainMonster &&
+      level !== null &&
+      level >= 5 &&
+      !isPendulum &&
+      !(roles & (ROLE.STARTER | ROLE.EXTENDER | ROLE.HAND_TRAP | ROLE.DRAW | ROLE.GARNET)) &&
+      !canSelfSummonFromHand &&
+      !canNoTributeNS;
+
+    // มอนสเตอร์ที่ลง Normal Summon ตั้งบอร์ดเทิร์นแรกได้ทันที (เผื่อเด็คยุคเก่า / Draft)
+    const canNormalSummonPlay =
+      isMainMonster &&
+      !(roles & (ROLE.HAND_TRAP | ROLE.GARNET)) &&
+      !isHighLevelBrick &&
+      !cannotNS &&
+      (level === null || level <= 4 || canNoTributeNS);
+
+    return { roles, impact, payoff, requiresNS, lock, isHighLevelBrick, canNormalSummonPlay };
   }
 
   function toEvaluatorCard(raw) {
@@ -248,13 +287,18 @@
       let s5 = 0;
       let e5 = 0;
       let g5 = 0;
+      let h5 = 0;
+      let p5 = 0;
       let a5 = 0;
       let d5 = 0;
       for (let i = 0; i < Math.min(5, n); i++) {
-        const r = deck[i].roles;
+        const card = deck[i];
+        const r = card.roles;
         if (r & ROLE.STARTER) s5++;
         if (r & ROLE.EXTENDER) e5++;
         if (r & ROLE.GARNET) g5++;
+        if (card.isHighLevelBrick) h5++;
+        if (card.canNormalSummonPlay) p5++;
         if (r & ROLE.ANTI_HT) a5++;
         if (r & ROLE.DRAW) d5++;
       }
@@ -263,7 +307,13 @@
       const effectiveS5 = s5 + (d5 > 0 ? 1 : 0);
       if (effectiveS5 >= 1) starter5++;
       if (effectiveS5 >= 1 && (e5 >= 1 || s5 >= 2)) starterExt5++;
-      if (g5 >= 1) garnet5++;
+      // ความเสี่ยงมือเน่า (เผื่อเด็คยุคเก่า: นับมอนสเตอร์ Lv 1-4 ที่ลงตั้งได้เป็นตัวประคองมือ)
+      const hasBrick5 =
+        g5 >= 1 ||
+        (effectiveS5 === 0 && p5 === 0) ||
+        (effectiveS5 === 0 && h5 >= 2) ||
+        h5 >= 3;
+      if (hasBrick5) garnet5++;
       if (a5 >= 1) antiHT5++;
 
       // มือ 6 ใบฝั่งเริ่มหลัง
@@ -410,8 +460,24 @@
       );
     }
     if (mc.probGarnet5 >= 0.20) {
-      const garnets = [...new Set(mainCards.filter((c) => c.roles & ROLE.GARNET).map((c) => c.name))];
-      diagnostics.push(`ความเสี่ยงมือเน่าจาก Garnet สูง (${(mc.probGarnet5 * 100).toFixed(1)}%): ${garnets.join(', ')}`);
+      const brickCardNames = [
+        ...new Set(
+          mainCards
+            .filter((c) => (c.roles & ROLE.GARNET) || c.isHighLevelBrick)
+            .map((c) => c.name)
+        ),
+      ];
+      if (brickCardNames.length > 0) {
+        const preview = brickCardNames.slice(0, 5).join(', ');
+        const extraSuffix = brickCardNames.length > 5 ? ` และอีก ${brickCardNames.length - 5} ใบ` : '';
+        diagnostics.push(
+          `ความเสี่ยงมือเน่าสูง (${(mc.probGarnet5 * 100).toFixed(1)}%) จากการ์ดที่เสี่ยงค้างมือ/ขาดตัวเดินเกม: ${preview}${extraSuffix}`
+        );
+      } else {
+        diagnostics.push(
+          `ความเสี่ยงมือเน่าสูง (${(mc.probGarnet5 * 100).toFixed(1)}%) เนื่องจากขาด Starter/Draw และมีมอนสเตอร์เลเวล 1–4 น้อยเกินไป`
+        );
+      }
     }
     if (mc.probDisrupt2Plus6 < 0.55) {
       diagnostics.push(

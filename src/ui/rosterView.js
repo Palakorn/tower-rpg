@@ -232,7 +232,7 @@
       <div class="eval-probs-grid">
         <div class="eval-prob-box">🎯 โอกาสติด Starter (เริ่มก่อน 5 ใบ): <strong>${probs.starterGoing1st ?? 0}%</strong></div>
         <div class="eval-prob-box">🔗 Starter + Extender (เริ่มก่อน): <strong>${probs.starterWithExtender1st ?? 0}%</strong></div>
-        <div class="eval-prob-box">🧱 ความเสี่ยงมือเน่า (Garnet): <strong>${probs.garnetRisk1st ?? 0}%</strong></div>
+        <div class="eval-prob-box">🧱 ความเสี่ยงมือเน่า (Brick): <strong>${probs.garnetRisk1st ?? 0}%</strong></div>
         <div class="eval-prob-box">🛡️ ติดขัด/แก้บอร์ด 2+ ใบ (เริ่มหลัง 6 ใบ): <strong>${probs.disruption2PlusGoing2nd ?? 0}%</strong></div>
       </div>
 
