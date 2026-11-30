@@ -117,6 +117,9 @@
       desc: c.desc || '',
       race: c.race || '',
       attribute: c.attribute || '',
+      archetype: c.archetype || '',
+      banTCG: c.banlist_info?.ban_tcg || null,
+      banOCG: c.banlist_info?.ban_ocg || null,
       atk: c.atk ?? null,
       def: c.def ?? null,
       level: c.level ?? null,
@@ -381,28 +384,9 @@
   }
 
   /**
-   * Backfill linkval and scale for already-cached Link/Pendulum cards that predate these fields.
+   * Fetch raw card objects from YGOPRODeck API in chunks of 50 by canonical IDs.
    */
-  async function backfillMissingCardStats(cards) {
-    const updatedMap = new Map();
-    const needsBackfill = [];
-    for (const card of cards || []) {
-      if (!card || !card.id) continue;
-      const ft = String(card.frameType || '').toLowerCase();
-      const tp = String(card.type || '').toLowerCase();
-      const isLink = ft === 'link' || tp.includes('link');
-      const isPendulum = ft.includes('pendulum') || tp.includes('pendulum');
-      const missingLink = isLink && card.linkval === undefined;
-      const missingScale = isPendulum && card.scale === undefined;
-      if (missingLink || missingScale) {
-        needsBackfill.push(card);
-      }
-    }
-    if (!needsBackfill.length) return updatedMap;
-
-    const lookupIds = Array.from(
-      new Set(needsBackfill.map((c) => Number(c.canonicalId || c.id)).filter((id) => Number.isFinite(id) && id > 0))
-    );
+  async function fetchRawCardsByIds(lookupIds, warnLabel) {
     const fetchedByCanonicalId = new Map();
     const CHUNK = 50;
     for (let i = 0; i < lookupIds.length; i += CHUNK) {
@@ -415,21 +399,31 @@
           fetchedByCanonicalId.set(Number(raw.id), raw);
         }
       } catch (err) {
-        console.warn('Backfill card stats fetch failed:', err);
+        console.warn(`${warnLabel} fetch failed:`, err);
       }
     }
+    return fetchedByCanonicalId;
+  }
 
+  /**
+   * Shared helper to backfill missing fields on cached cards via YGOPRODeck API.
+   */
+  async function backfillCardFields(cards, needsFn, enrichFn, warnLabel) {
+    const updatedMap = new Map();
+    const needsBackfill = (cards || []).filter((card) => card && card.id && needsFn(card));
+    if (!needsBackfill.length) return updatedMap;
+
+    const lookupIds = Array.from(
+      new Set(needsBackfill.map((c) => Number(c.canonicalId || c.id)).filter((id) => Number.isFinite(id) && id > 0))
+    );
+    const fetchedByCanonicalId = await fetchRawCardsByIds(lookupIds, warnLabel);
     if (!fetchedByCanonicalId.size) return updatedMap;
 
     const toPut = [];
     for (const card of needsBackfill) {
       const canonical = fetchedByCanonicalId.get(Number(card.canonicalId || card.id));
       if (!canonical) continue;
-      const enriched = {
-        ...card,
-        linkval: canonical.linkval ?? null,
-        scale: canonical.scale ?? null,
-      };
+      const enriched = { ...card, ...enrichFn(canonical) };
       updatedMap.set(Number(card.id), enriched);
       toPut.push(enriched);
     }
@@ -439,11 +433,49 @@
         const db = root.YgoTower.DB.getDB();
         await db.cards.bulkPut(toPut);
       } catch (err) {
-        console.warn('Backfill card stats DB save failed:', err);
+        console.warn(`${warnLabel} DB save failed:`, err);
       }
     }
 
     return updatedMap;
+  }
+
+  /**
+   * Backfill linkval and scale for already-cached Link/Pendulum cards that predate these fields.
+   */
+  function backfillMissingCardStats(cards) {
+    return backfillCardFields(
+      cards,
+      (card) => {
+        const ft = String(card.frameType || '').toLowerCase();
+        const tp = String(card.type || '').toLowerCase();
+        const isLink = ft === 'link' || tp.includes('link');
+        const isPendulum = ft.includes('pendulum') || tp.includes('pendulum');
+        return (isLink && card.linkval === undefined) || (isPendulum && card.scale === undefined);
+      },
+      (canonical) => ({
+        linkval: canonical.linkval ?? null,
+        scale: canonical.scale ?? null,
+      }),
+      'Backfill card stats'
+    );
+  }
+
+  /**
+   * Backfill archetype and banlist_info (banTCG, banOCG) for already-cached cards
+   * that predate evaluator metadata fields.
+   */
+  function backfillEvaluatorMetadata(cards) {
+    return backfillCardFields(
+      cards,
+      (card) => card.archetype === undefined || card.banTCG === undefined || card.banOCG === undefined,
+      (canonical) => ({
+        archetype: canonical.archetype || '',
+        banTCG: canonical.banlist_info?.ban_tcg || null,
+        banOCG: canonical.banlist_info?.ban_ocg || null,
+      }),
+      'Backfill evaluator metadata'
+    );
   }
 
   root.YgoTower.Api = {
@@ -453,6 +485,7 @@
     getCardsByIds,
     getCardsByNames,
     backfillMissingCardStats,
+    backfillEvaluatorMetadata,
     assignFloorByDate,
     filterAndMapCuratedSets,
     migrateCachedSetsIfNeeded,

@@ -1844,3 +1844,147 @@ body.battle-fx-shake {
     grid-template-columns: 1fr;
   }
 }
+
+.eval-score-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.eval-grade-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.eval-grade-S {
+  background: rgba(245, 185, 66, 0.24);
+  border: 1px solid var(--gold);
+  color: var(--gold);
+}
+
+.eval-grade-A {
+  background: rgba(52, 211, 153, 0.2);
+  border: 1px solid var(--success);
+  color: var(--success);
+}
+
+.eval-grade-B {
+  background: rgba(108, 140, 255, 0.2);
+  border: 1px solid var(--primary);
+  color: var(--primary);
+}
+
+.eval-grade-C {
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid var(--warning);
+  color: var(--warning);
+}
+
+.eval-grade-D {
+  background: rgba(248, 113, 113, 0.18);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+}
+
+.eval-modal-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.eval-hero-score {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.eval-hero-number {
+  font-size: 1.85rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--gold);
+}
+
+.eval-axes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.eval-axis-row {
+  display: grid;
+  grid-template-columns: 150px 1fr 44px;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.88rem;
+}
+
+.eval-axis-bar {
+  height: 9px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.eval-axis-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--primary), var(--success));
+  border-radius: 999px;
+}
+
+.eval-probs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.eval-prob-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.84rem;
+}
+
+.eval-diag-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 0.86rem;
+}
+
+@media (max-width: 640px) {
+  .eval-axis-row {
+    grid-template-columns: 120px 1fr 40px;
+  }
+  .eval-probs-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.roster-inline-select {
+  padding: 4px 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border-radius: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.roster-inline-select:hover:not(:disabled) {
+  border-color: var(--primary);
+}
