@@ -2081,6 +2081,39 @@ body.battle-fx-shake {
   border-color: var(--primary);
 }
 
+.roster-filter-row th {
+  padding: 6px 8px 10px;
+  background: rgba(255, 255, 255, 0.02);
+  font-weight: 400;
+}
+
+.roster-filter-control {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 5px 8px;
+  font-size: 0.8rem;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  text-overflow: ellipsis;
+}
+
+.roster-filter-control:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.roster-filter-control.active {
+  border-color: var(--primary);
+}
+
+.roster-filter-clear-btn {
+  width: 100%;
+  white-space: nowrap;
+}
+
 @media (max-width: 640px) {
   .roster-form-row > .btn,
   .roster-form-row > .roster-select,

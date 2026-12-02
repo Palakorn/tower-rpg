@@ -9,6 +9,175 @@
     { value: 'boss', label: 'BOSS' },
   ];
   const VALID_ROLE_SET = new Set(ROSTER_ROLES.map((r) => r.value));
+  const DEFAULT_ROSTER_FILTERS = {
+    name: '',
+    role: 'all',
+    floor: 'all',
+    ydk: 'all',
+    eval: 'all',
+  };
+  let rosterFilters = { ...DEFAULT_ROSTER_FILTERS };
+
+  const ROSTER_YDK_FILTER_OPTIONS = [
+    { value: 'all', label: 'ทั้งหมด' },
+    { value: 'has', label: '✅ มี .ydk' },
+    { value: 'none', label: '— ไม่มี .ydk' },
+  ];
+
+  const ROSTER_EVAL_FILTER_OPTIONS = [
+    { value: 'all', label: 'ทั้งหมด' },
+    { value: 'grade:S', label: 'เกรด S (88–100)' },
+    { value: 'grade:A', label: 'เกรด A (76–87)' },
+    { value: 'grade:B', label: 'เกรด B (62–75)' },
+    { value: 'grade:C', label: 'เกรด C (48–61)' },
+    { value: 'grade:D', label: 'เกรด D (0–47)' },
+    { value: 'evaluated', label: 'ประเมินแล้วทั้งหมด' },
+    { value: 'legal', label: '✅ ผ่านกฎเด็ค' },
+    { value: 'illegal', label: '⚠️ ผิดกฎเด็ค' },
+    { value: 'pending', label: 'ยังไม่ประเมิน' },
+    { value: 'error', label: '⚠️ ประเมินไม่ได้' },
+    { value: 'none', label: '— ไม่มีผลประเมิน' },
+  ];
+
+  function normalizeRosterRole(role) {
+    return VALID_ROLE_SET.has(role) ? role : 'guard';
+  }
+
+  function normalizeRosterFloor(preferredFloor, validFloors) {
+    const num = Number(preferredFloor);
+    return validFloors.has(num) ? num : 1;
+  }
+
+  function hasCharacterYdk(char) {
+    return Boolean(char && char.ydkRaw && String(char.ydkRaw).trim());
+  }
+
+  function matchesEvalFilter(char, evalFilter) {
+    if (!evalFilter || evalFilter === 'all') return true;
+    const hasYdk = hasCharacterYdk(char);
+    if (!hasYdk) {
+      return evalFilter === 'none';
+    }
+
+    const ev = char.deckEval;
+    if (ev) {
+      if (evalFilter.startsWith('grade:')) {
+        return String(ev.grade || 'D') === evalFilter.slice(6);
+      }
+      if (evalFilter === 'evaluated') return true;
+      if (evalFilter === 'legal') return !(ev.validation && ev.validation.isLegal === false);
+      if (evalFilter === 'illegal') return Boolean(ev.validation && ev.validation.isLegal === false);
+      return false;
+    }
+
+    if (char.deckEvalError) {
+      return evalFilter === 'error';
+    }
+    return evalFilter === 'pending';
+  }
+
+  function matchesRosterFilters(char, filters, validFloors) {
+    const nameQuery = String(filters.name || '').trim().toLowerCase();
+    if (nameQuery && !String(char.name || '').toLowerCase().includes(nameQuery)) {
+      return false;
+    }
+
+    if (filters.role !== 'all' && normalizeRosterRole(char.role) !== filters.role) {
+      return false;
+    }
+
+    if (filters.floor !== 'all' && normalizeRosterFloor(char.preferredFloor, validFloors) !== Number(filters.floor)) {
+      return false;
+    }
+
+    const hasYdk = hasCharacterYdk(char);
+    if (filters.ydk === 'has' && !hasYdk) return false;
+    if (filters.ydk === 'none' && hasYdk) return false;
+
+    if (!matchesEvalFilter(char, filters.eval)) {
+      return false;
+    }
+
+    return true;
+  }
+
+  function hasActiveRosterFilters(filters) {
+    return (
+      Boolean(String(filters.name || '').trim()) ||
+      filters.role !== 'all' ||
+      filters.floor !== 'all' ||
+      filters.ydk !== 'all' ||
+      filters.eval !== 'all'
+    );
+  }
+
+  function buildSelectOptionsHtml(options, selectedValue, escapeHtml) {
+    return options
+      .map(
+        (opt) =>
+          `<option value="${escapeHtml(opt.value)}" ${
+            String(selectedValue) === String(opt.value) ? 'selected' : ''
+          }>${escapeHtml(opt.label)}</option>`
+      )
+      .join('');
+  }
+
+  function buildRosterRowsHtml(filteredRoster, totalCount, validFloors, Constants, App, DeckEvaluator) {
+    if (totalCount === 0) {
+      return `<tr><td colspan="6" class="muted">ยังไม่มีตัวละครในคลัง (สามารถเพิ่มทีละคน หรือ Bulk Import ไฟล์ .ydk หลายไฟล์พร้อมกันได้)</td></tr>`;
+    }
+    if (filteredRoster.length === 0) {
+      return `<tr><td colspan="6" class="muted">ไม่พบตัวละครที่ตรงกับตัวกรองที่เลือก</td></tr>`;
+    }
+    return filteredRoster
+      .map((c) => {
+        const hasYdk = hasCharacterYdk(c);
+        const currentRole = normalizeRosterRole(c.role);
+        const currentFloor = normalizeRosterFloor(c.preferredFloor, validFloors);
+        const roleSelectOptions = ROSTER_ROLES.map(
+          (r) => `<option value="${r.value}" ${currentRole === r.value ? 'selected' : ''}>${r.label}</option>`
+        ).join('');
+        const floorSelectOptions = Constants.FLOORS.map(
+          (f) =>
+            `<option value="${f.floor}" ${currentFloor === f.floor ? 'selected' : ''}>ชั้น ${f.floor}: ${App.escapeHtml(
+              f.name
+            )}</option>`
+        ).join('');
+        const evalBtnHtml = hasYdk
+          ? `<button class="btn btn-sm" data-eval-roster="${c.id}">${
+              c.deckEval ? '📊 รายละเอียด' : '⚡ ประเมิน'
+            }</button>`
+          : '';
+        return `
+          <tr>
+            <td class="roster-name-cell"><strong>${App.escapeHtml(c.name)}</strong></td>
+            <td>
+              <select class="roster-inline-select badge-${currentRole}" data-roster-role="${c.id}" aria-label="บทบาทของ ${App.escapeHtml(
+                c.name
+              )}">
+                ${roleSelectOptions}
+              </select>
+            </td>
+            <td>
+              <select class="roster-inline-select" data-roster-floor="${c.id}" aria-label="ชั้นของ ${App.escapeHtml(
+                c.name
+              )}">
+                ${floorSelectOptions}
+              </select>
+            </td>
+            <td class="roster-ydk-cell">${hasYdk ? '✅ มี .ydk' : '—'}</td>
+            <td>${renderEvalCellHtml(c, App, DeckEvaluator)}</td>
+            <td>
+              <div class="roster-actions">
+                ${evalBtnHtml}
+                <button type="button" class="btn btn-sm btn-danger" data-del-roster="${c.id}">ลบ</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+  }
 
   async function patchRosterCharacter(db, char, patch) {
     if (typeof db.roster.update === 'function') {
@@ -287,56 +456,22 @@
     ).join('');
 
     const validFloors = new Set(Constants.FLOORS.map((f) => f.floor));
-    const rowsHtml = roster.length
-      ? roster
-          .map((c) => {
-            const hasYdk = Boolean(c.ydkRaw && String(c.ydkRaw).trim());
-            const currentRole = VALID_ROLE_SET.has(c.role) ? c.role : 'guard';
-            const currentFloor = validFloors.has(Number(c.preferredFloor)) ? Number(c.preferredFloor) : 1;
-            const roleSelectOptions = ROSTER_ROLES.map(
-              (r) => `<option value="${r.value}" ${currentRole === r.value ? 'selected' : ''}>${r.label}</option>`
-            ).join('');
-            const floorSelectOptions = Constants.FLOORS.map(
-              (f) =>
-                `<option value="${f.floor}" ${currentFloor === f.floor ? 'selected' : ''}>ชั้น ${f.floor}: ${App.escapeHtml(
-                  f.name
-                )}</option>`
-            ).join('');
-            const evalBtnHtml = hasYdk
-              ? `<button class="btn btn-sm" data-eval-roster="${c.id}">${
-                  c.deckEval ? '📊 รายละเอียด' : '⚡ ประเมิน'
-                }</button>`
-              : '';
-            return `
-          <tr>
-            <td class="roster-name-cell"><strong>${App.escapeHtml(c.name)}</strong></td>
-            <td>
-              <select class="roster-inline-select badge-${currentRole}" data-roster-role="${c.id}" aria-label="บทบาทของ ${App.escapeHtml(
-                c.name
-              )}">
-                ${roleSelectOptions}
-              </select>
-            </td>
-            <td>
-              <select class="roster-inline-select" data-roster-floor="${c.id}" aria-label="ชั้นของ ${App.escapeHtml(
-                c.name
-              )}">
-                ${floorSelectOptions}
-              </select>
-            </td>
-            <td class="roster-ydk-cell">${hasYdk ? '✅ มี .ydk' : '—'}</td>
-            <td>${renderEvalCellHtml(c, App, DeckEvaluator)}</td>
-            <td>
-              <div class="roster-actions">
-                ${evalBtnHtml}
-                <button type="button" class="btn btn-sm btn-danger" data-del-roster="${c.id}">ลบ</button>
-              </div>
-            </td>
-          </tr>
-        `;
-          })
-          .join('')
-      : `<tr><td colspan="6" class="muted">ยังไม่มีตัวละครในคลัง (สามารถเพิ่มทีละคน หรือ Bulk Import ไฟล์ .ydk หลายไฟล์พร้อมกันได้)</td></tr>`;
+    const roleFilterOptions = buildSelectOptionsHtml(
+      [{ value: 'all', label: 'ทุกบทบาท' }, ...ROSTER_ROLES],
+      rosterFilters.role,
+      App.escapeHtml
+    );
+    const floorFilterOptions = buildSelectOptionsHtml(
+      [
+        { value: 'all', label: 'ทุกชั้น' },
+        ...Constants.FLOORS.map((f) => ({ value: String(f.floor), label: `ชั้น ${f.floor}: ${f.name}` })),
+      ],
+      rosterFilters.floor,
+      App.escapeHtml
+    );
+    const ydkFilterOptions = buildSelectOptionsHtml(ROSTER_YDK_FILTER_OPTIONS, rosterFilters.ydk, App.escapeHtml);
+    const evalFilterOptions = buildSelectOptionsHtml(ROSTER_EVAL_FILTER_OPTIONS, rosterFilters.eval, App.escapeHtml);
+    const initialHasActiveFilters = hasActiveRosterFilters(rosterFilters);
 
     container.innerHTML = `
       <div class="roster-view">
@@ -398,9 +533,9 @@
 
         <div class="card">
           <h3 class="card-title">
-            <span>👥 รายชื่อตัวละครทั้งหมด (${roster.length} คน)</span>
+            <span id="rosterListTitle">👥 รายชื่อตัวละครทั้งหมด (${roster.length} คน)</span>
             <button class="btn btn-sm" id="reevalAllRosterBtn" ${
-              roster.some((c) => c.ydkRaw && String(c.ydkRaw).trim()) ? '' : 'disabled'
+              roster.some((c) => hasCharacterYdk(c)) ? '' : 'disabled'
             }>🔄 ประเมินทั้งหมดใหม่</button>
           </h3>
           <div class="roster-table-wrap">
@@ -422,8 +557,48 @@
                   <th>คะแนนประเมิน (0–100)</th>
                   <th>จัดการ</th>
                 </tr>
+                <tr class="roster-filter-row">
+                  <th>
+                    <input
+                      type="text"
+                      id="rosterFilterName"
+                      class="roster-filter-control"
+                      placeholder="กรองชื่อ..."
+                      aria-label="กรองตามชื่อ"
+                      value="${App.escapeHtml(rosterFilters.name)}"
+                    />
+                  </th>
+                  <th>
+                    <select id="rosterFilterRole" class="roster-filter-control" aria-label="กรองตามบทบาท">
+                      ${roleFilterOptions}
+                    </select>
+                  </th>
+                  <th>
+                    <select id="rosterFilterFloor" class="roster-filter-control" aria-label="กรองตามชั้นที่สังกัด">
+                      ${floorFilterOptions}
+                    </select>
+                  </th>
+                  <th>
+                    <select id="rosterFilterYdk" class="roster-filter-control" aria-label="กรองตามสถานะ Deck (.ydk)">
+                      ${ydkFilterOptions}
+                    </select>
+                  </th>
+                  <th>
+                    <select id="rosterFilterEval" class="roster-filter-control" aria-label="กรองตามผลประเมิน">
+                      ${evalFilterOptions}
+                    </select>
+                  </th>
+                  <th>
+                    <button
+                      type="button"
+                      class="btn btn-sm roster-filter-clear-btn"
+                      id="clearRosterFiltersBtn"
+                      ${initialHasActiveFilters ? '' : 'disabled'}
+                    >ล้างตัวกรอง</button>
+                  </th>
+                </tr>
               </thead>
-              <tbody>${rowsHtml}</tbody>
+              <tbody id="rosterTableBody"></tbody>
             </table>
           </div>
         </div>
@@ -561,82 +736,165 @@
     });
 
     const rosterById = new Map(roster.map((c) => [c.id, c]));
+    const rosterTableBody = document.getElementById('rosterTableBody');
+    const rosterListTitle = document.getElementById('rosterListTitle');
+    const clearFiltersBtn = document.getElementById('clearRosterFiltersBtn');
+    const nameFilterEl = document.getElementById('rosterFilterName');
+    const roleFilterEl = document.getElementById('rosterFilterRole');
+    const floorFilterEl = document.getElementById('rosterFilterFloor');
+    const ydkFilterEl = document.getElementById('rosterFilterYdk');
+    const evalFilterEl = document.getElementById('rosterFilterEval');
 
-    container.querySelectorAll('[data-roster-role]').forEach((selectEl) => {
-      selectEl.addEventListener('change', async () => {
-        const id = Number(selectEl.dataset.rosterRole);
-        const char = rosterById.get(id);
-        const newRole = selectEl.value;
-        if (!char || !VALID_ROLE_SET.has(newRole)) return;
-        await patchRosterCharacter(db, char, { role: newRole });
-        const roleInfo = ROSTER_ROLES.find((r) => r.value === newRole);
-        App.showToast(`ปรับบทบาท "${char.name}" เป็น ${roleInfo ? roleInfo.label : newRole}`);
-        await App.renderCurrentView();
-      });
-    });
-
-    container.querySelectorAll('[data-roster-floor]').forEach((selectEl) => {
-      selectEl.addEventListener('change', async () => {
-        const id = Number(selectEl.dataset.rosterFloor);
-        const char = rosterById.get(id);
-        const newFloor = Number(selectEl.value);
-        if (!char || !validFloors.has(newFloor)) return;
-        await patchRosterCharacter(db, char, { preferredFloor: newFloor });
-        App.showToast(`ย้าย "${char.name}" ไปชั้น ${newFloor} เรียบร้อย`);
-        await App.renderCurrentView();
-      });
-    });
-
-    container.querySelectorAll('[data-eval-roster]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const id = Number(btn.dataset.evalRoster);
-        const char = rosterById.get(id);
-        if (!char) return;
-        const format = formatSelect.value;
-
-        if (char.deckEval) {
-          openEvalDetailModal(char, format, () => App.renderCurrentView());
-          return;
-        }
-
-        btn.disabled = true;
-        btn.textContent = 'กำลังประเมิน...';
-        try {
-          const [updatedChar] = await evaluateRosterEntries([char], format);
-          await db.roster.put(updatedChar);
+    function bindRosterRowActions() {
+      container.querySelectorAll('[data-roster-role]').forEach((selectEl) => {
+        selectEl.addEventListener('change', async () => {
+          const id = Number(selectEl.dataset.rosterRole);
+          const char = rosterById.get(id);
+          const newRole = selectEl.value;
+          if (!char || !VALID_ROLE_SET.has(newRole)) return;
+          await patchRosterCharacter(db, char, { role: newRole });
+          const roleInfo = ROSTER_ROLES.find((r) => r.value === newRole);
+          App.showToast(`ปรับบทบาท "${char.name}" เป็น ${roleInfo ? roleInfo.label : newRole}`);
           await App.renderCurrentView();
-          openEvalDetailModal(updatedChar, format, () => App.renderCurrentView());
-        } catch (err) {
-          btn.disabled = false;
-          btn.textContent = '⚡ ประเมิน';
-          App.showToast(err.message || 'ประเมินเด็คไม่สำเร็จ');
-        }
-      });
-    });
-
-    container.querySelectorAll('[data-del-roster]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = Number(btn.dataset.delRoster);
-        const char = rosterById.get(id);
-        const charName = char ? char.name : `#${id}`;
-        const ConfirmModal = root.YgoTower.ConfirmModal;
-        if (!ConfirmModal || typeof ConfirmModal.openConfirmModal !== 'function') {
-          return;
-        }
-        ConfirmModal.openConfirmModal({
-          App,
-          title: '⚠️ ยืนยันการลบตัวละคร',
-          message: `ต้องการลบตัวละคร "${charName}" ออกจากคลังใช่หรือไม่?`,
-          details: 'การลบจะนำตัวละครนี้ออกจากคลังถาวร (ไม่สามารถกู้คืนได้)',
-          confirmLabel: 'ลบตัวละคร',
-          onConfirm: async () => {
-            await db.roster.delete(id);
-            App.showToast(`ลบตัวละคร "${charName}" แล้ว`);
-            await App.renderCurrentView();
-          },
         });
       });
+
+      container.querySelectorAll('[data-roster-floor]').forEach((selectEl) => {
+        selectEl.addEventListener('change', async () => {
+          const id = Number(selectEl.dataset.rosterFloor);
+          const char = rosterById.get(id);
+          const newFloor = Number(selectEl.value);
+          if (!char || !validFloors.has(newFloor)) return;
+          await patchRosterCharacter(db, char, { preferredFloor: newFloor });
+          App.showToast(`ย้าย "${char.name}" ไปชั้น ${newFloor} เรียบร้อย`);
+          await App.renderCurrentView();
+        });
+      });
+
+      container.querySelectorAll('[data-eval-roster]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = Number(btn.dataset.evalRoster);
+          const char = rosterById.get(id);
+          if (!char) return;
+          const format = formatSelect.value;
+
+          if (char.deckEval) {
+            openEvalDetailModal(char, format, () => App.renderCurrentView());
+            return;
+          }
+
+          btn.disabled = true;
+          btn.textContent = 'กำลังประเมิน...';
+          try {
+            const [updatedChar] = await evaluateRosterEntries([char], format);
+            await db.roster.put(updatedChar);
+            await App.renderCurrentView();
+            openEvalDetailModal(updatedChar, format, () => App.renderCurrentView());
+          } catch (err) {
+            btn.disabled = false;
+            btn.textContent = '⚡ ประเมิน';
+            App.showToast(err.message || 'ประเมินเด็คไม่สำเร็จ');
+          }
+        });
+      });
+
+      container.querySelectorAll('[data-del-roster]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.delRoster);
+          const char = rosterById.get(id);
+          const charName = char ? char.name : `#${id}`;
+          const ConfirmModal = root.YgoTower.ConfirmModal;
+          if (!ConfirmModal || typeof ConfirmModal.openConfirmModal !== 'function') {
+            return;
+          }
+          ConfirmModal.openConfirmModal({
+            App,
+            title: '⚠️ ยืนยันการลบตัวละคร',
+            message: `ต้องการลบตัวละคร "${charName}" ออกจากคลังใช่หรือไม่?`,
+            details: 'การลบจะนำตัวละครนี้ออกจากคลังถาวร (ไม่สามารถกู้คืนได้)',
+            confirmLabel: 'ลบตัวละคร',
+            onConfirm: async () => {
+              await db.roster.delete(id);
+              App.showToast(`ลบตัวละคร "${charName}" แล้ว`);
+              await App.renderCurrentView();
+            },
+          });
+        });
+      });
+    }
+
+    function renderRosterRows() {
+      const filteredRoster = roster.filter((c) => matchesRosterFilters(c, rosterFilters, validFloors));
+      const isFiltering = hasActiveRosterFilters(rosterFilters);
+
+      if (rosterListTitle) {
+        rosterListTitle.textContent = isFiltering
+          ? `👥 รายชื่อตัวละครทั้งหมด (แสดง ${filteredRoster.length} / ${roster.length} คน)`
+          : `👥 รายชื่อตัวละครทั้งหมด (${roster.length} คน)`;
+      }
+      if (clearFiltersBtn) {
+        clearFiltersBtn.disabled = !isFiltering;
+      }
+
+      nameFilterEl?.classList?.toggle('active', Boolean(String(rosterFilters.name || '').trim()));
+      roleFilterEl?.classList?.toggle('active', rosterFilters.role !== 'all');
+      floorFilterEl?.classList?.toggle('active', rosterFilters.floor !== 'all');
+      ydkFilterEl?.classList?.toggle('active', rosterFilters.ydk !== 'all');
+      evalFilterEl?.classList?.toggle('active', rosterFilters.eval !== 'all');
+
+      if (rosterTableBody) {
+        rosterTableBody.innerHTML = buildRosterRowsHtml(
+          filteredRoster,
+          roster.length,
+          validFloors,
+          Constants,
+          App,
+          DeckEvaluator
+        );
+      }
+      bindRosterRowActions();
+    }
+
+    const handleNameFilterChange = () => {
+      const nextVal = nameFilterEl.value;
+      if (rosterFilters.name === nextVal) return;
+      rosterFilters.name = nextVal;
+      renderRosterRows();
+    };
+    nameFilterEl.addEventListener('input', handleNameFilterChange);
+    nameFilterEl.addEventListener('change', handleNameFilterChange);
+
+    roleFilterEl.addEventListener('change', () => {
+      rosterFilters.role = roleFilterEl.value;
+      renderRosterRows();
     });
+
+    floorFilterEl.addEventListener('change', () => {
+      rosterFilters.floor = floorFilterEl.value;
+      renderRosterRows();
+    });
+
+    ydkFilterEl.addEventListener('change', () => {
+      rosterFilters.ydk = ydkFilterEl.value;
+      renderRosterRows();
+    });
+
+    evalFilterEl.addEventListener('change', () => {
+      rosterFilters.eval = evalFilterEl.value;
+      renderRosterRows();
+    });
+
+    clearFiltersBtn.addEventListener('click', () => {
+      rosterFilters = { ...DEFAULT_ROSTER_FILTERS };
+      nameFilterEl.value = '';
+      roleFilterEl.value = 'all';
+      floorFilterEl.value = 'all';
+      ydkFilterEl.value = 'all';
+      evalFilterEl.value = 'all';
+      renderRosterRows();
+    });
+
+    renderRosterRows();
   }
 
   root.YgoTower.Views.renderRosterView = renderRosterView;
