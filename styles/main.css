@@ -842,6 +842,41 @@ th, td {
   .main-container {
     padding: 12px;
   }
+
+  .cards-grid.deck-collection-scroll {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .deck-collection-scroll > p {
+    grid-column: 1 / -1;
+  }
+
+  .deck-collection-scroll .ygo-card-tile {
+    padding: 5px;
+    gap: 4px;
+    font-size: 0.72rem;
+  }
+
+  .deck-collection-scroll .ygo-card-tile strong {
+    font-size: 0.74rem;
+    line-height: 1.25;
+  }
+
+  .deck-collection-scroll .ygo-card-tile .muted {
+    font-size: 0.68rem;
+    line-height: 1.2;
+  }
+
+  .deck-collection-scroll .deck-tile-actions {
+    gap: 4px;
+  }
+
+  .deck-collection-scroll .deck-tile-actions .btn {
+    padding: 3px 4px;
+    font-size: 0.7rem;
+    flex: 1 1 55px;
+  }
 }
 
 /* Sound toggle pill */
