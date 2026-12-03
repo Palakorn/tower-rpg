@@ -564,13 +564,14 @@
             <span class="muted" style="font-size:0.75rem;">${isBoss ? 'Best of 3' : 'Best of 1'}</span>
           </div>
 
-          <div class="duelist-box is-opponent">
+          <div class="duelist-box is-opponent is-clickable" id="arenaOppBox" title="คลิกเพื่อฟังคำท้าดวลจากคู่ต่อสู้">
             <div class="duelist-portrait">${oppAvatar}</div>
             <div style="min-width:0;">
               <div class="muted" style="font-size:0.72rem; letter-spacing:0.06em;">
                 <span class="badge badge-${targetRole}">${targetRole.toUpperCase()}</span>
               </div>
               <strong style="display:block; margin-top:4px; overflow-wrap:anywhere;">${App.escapeHtml(target.name)}</strong>
+              <div class="duelist-ace-line" id="arenaOppAce"></div>
               ${bo3Html || `<div class="muted" style="font-size:0.8rem; margin-top:2px;">${statusNote}</div>`}
             </div>
           </div>
@@ -578,6 +579,7 @@
 
         <div class="arena-actions">
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" id="preDuelTalkBtn">💬 คำท้าดวล</button>
             <button type="button" class="btn btn-sm" data-export-ydk="${targetRole}:${targetIdx}" ${target.ydkRaw ? '' : 'disabled'}>
               📥 .ydk บอท
             </button>
@@ -725,12 +727,61 @@
       });
     }
 
+    const BattleDialog = root.YgoTower.BattleDialog || null;
+
+    async function openPreDuelDialogFor(opp, role, floor, customBanner) {
+      if (!BattleDialog || !opp) return;
+      const aceInfo = await BattleDialog.resolveOpponentAceCard(opp, floor, db);
+      BattleDialog.showPreDuel({
+        name: opp.name,
+        role,
+        floor,
+        aceCard: aceInfo.name,
+        bannerText: customBanner,
+      });
+    }
+
+    if (BattleDialog && !isPenaltyMode && selected.opp) {
+      const targetRef = selected.opp;
+      const targetRoleRef = selected.role;
+      const targetIdxRef = selected.index;
+      const aceEl = container.querySelector('#arenaOppAce');
+      if (aceEl) {
+        BattleDialog.resolveOpponentAceCard(targetRef, viewingFloor, db).then((aceInfo) => {
+          if (
+            selectedFloorState.selectedFloor === viewingFloor &&
+            selectedFloorState.targetRole === targetRoleRef &&
+            selectedFloorState.targetIndex === targetIdxRef
+          ) {
+            aceEl.textContent = aceInfo.fromDeck ? `🃏 Ace: ${aceInfo.name}` : `🃏 Theme: ${aceInfo.name}`;
+          }
+        });
+      }
+
+      const oppBoxEl = container.querySelector('#arenaOppBox');
+      if (oppBoxEl) {
+        oppBoxEl.addEventListener('click', () => openPreDuelDialogFor(targetRef, targetRoleRef, viewingFloor));
+      }
+      const preTalkBtn = container.querySelector('#preDuelTalkBtn');
+      if (preTalkBtn) {
+        preTalkBtn.addEventListener('click', () => openPreDuelDialogFor(targetRef, targetRoleRef, viewingFloor));
+      }
+    }
+
     container.querySelectorAll('[data-pick-encounter]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const [pickRole, idxStr] = btn.dataset.pickEncounter.split(':');
+        const pickIdx = Number(idxStr) || 0;
         selectedFloorState.targetRole = pickRole;
-        selectedFloorState.targetIndex = Number(idxStr) || 0;
-        App.renderCurrentView();
+        selectedFloorState.targetIndex = pickIdx;
+        await App.renderCurrentView();
+
+        if (BattleDialog) {
+          const picked = encounters.find((e) => e.role === pickRole && e.idx === pickIdx);
+          if (picked && picked.opp && picked.unlocked && !picked.opp.defeated) {
+            await openPreDuelDialogFor(picked.opp, pickRole, viewingFloor);
+          }
+        }
       });
     });
 
@@ -753,10 +804,23 @@
     if (isViewingCurrent && fs.pendingPenalty) {
       document.getElementById('payRematchBtn').addEventListener('click', async () => {
         try {
+          const penalty = fs.pendingPenalty;
+          const rematchOpp =
+            penalty.role === 'boss'
+              ? fs.boss
+              : (fs.minibosses && fs.minibosses[penalty.index]) || null;
           Tower.payRematch(season);
           await DB.saveSeason(season);
           App.showToast('จ่าย DP ขอ Rematch สำเร็จ!');
-          App.renderCurrentView();
+          await App.renderCurrentView();
+          if (BattleDialog && rematchOpp) {
+            await openPreDuelDialogFor(
+              rematchOpp,
+              penalty.role,
+              season.currentFloor,
+              `⚡ REMATCH ACCEPTED — ${String(rematchOpp.name || 'DUELIST').toUpperCase()}`
+            );
+          }
         } catch (err) {
           App.showToast(err.message);
         }
@@ -792,6 +856,10 @@
         const floorBefore = season.currentFloor;
 
         try {
+          const aceInfo = BattleDialog
+            ? await BattleDialog.resolveOpponentAceCard(opp, floorBefore, db)
+            : { name: '' };
+
           const res = Tower.recordDuelResult(season, role, idx, won, roster, settings);
           await DB.saveSeason(season);
 
@@ -803,17 +871,31 @@
 
           const bo3Note =
             role === 'boss' && !res.matchEnded
-              ? `ชนะ ${season.floorState.boss.bo3Wins} - แพ้ ${season.floorState.boss.bo3Losses}`
+              ? `ชนะ ${fs.boss.bo3Wins} - แพ้ ${fs.boss.bo3Losses}`
               : '';
 
-          if (root.YgoTower.BattleEffects) {
+          if (BattleDialog) {
+            BattleDialog.showResult({
+              won,
+              res,
+              opponentName,
+              role,
+              floor: floorBefore,
+              clearedFloor: floorBefore,
+              hasPenalty: Boolean(fs.pendingPenalty),
+              bo3Note,
+              bossState: fs.boss,
+              aceCard: aceInfo.name,
+              rematchCost: fs.pendingPenalty ? fs.pendingPenalty.rematchCost : undefined,
+            });
+          } else if (root.YgoTower.BattleEffects) {
             root.YgoTower.BattleEffects.show({
               won,
               res,
               opponentName,
               role,
               clearedFloor: floorBefore,
-              hasPenalty: Boolean(season.floorState.pendingPenalty),
+              hasPenalty: Boolean(fs.pendingPenalty),
               bo3Note,
             });
           }

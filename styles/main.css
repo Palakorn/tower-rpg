@@ -2671,6 +2671,24 @@ body.battle-fx-shake {
   border-color: var(--danger);
 }
 
+.arena-stage:focus {
+  outline: none;
+}
+
+.arena-stage.is-dialog-focus {
+  animation: arenaFocusPulse 0.95s ease-out;
+}
+
+@keyframes arenaFocusPulse {
+  0% {
+    border-color: var(--era-accent, var(--gold));
+    box-shadow: 0 0 0 3px var(--era-glow, rgba(245, 185, 66, 0.45)), 0 0 34px var(--era-glow, rgba(245, 185, 66, 0.45));
+  }
+  100% {
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
+  }
+}
+
 .arena-penalty-box {
   text-align: center;
   padding: 8px;
@@ -2825,4 +2843,280 @@ body.battle-fx-shake {
   border-radius: 8px;
   flex-shrink: 0;
   display: block;
+}
+
+/* Interactive Opponent Box & Ace Tag */
+.duelist-box.is-opponent.is-clickable {
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.duelist-box.is-opponent.is-clickable:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 18px var(--era-glow);
+}
+
+.duelist-ace-line {
+  font-size: 0.78rem;
+  color: var(--gold);
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+
+/* Anime RPG Battle Dialog Overlay */
+.vn-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: radial-gradient(circle at 50% 62%, rgba(8, 12, 24, 0.58), rgba(3, 5, 10, 0.88));
+  backdrop-filter: blur(4px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 20px 18px 28px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+  overflow: hidden;
+  user-select: none;
+}
+
+.vn-dialog-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.vn-stage {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 880px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  transform: translateY(18px) scale(0.985);
+  transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.vn-dialog-backdrop.is-open .vn-stage {
+  transform: translateY(0) scale(1);
+}
+
+.vn-result-banner {
+  align-self: center;
+  margin-bottom: 14px;
+  padding: 10px 26px;
+  border-radius: 999px;
+  font-family: 'Cinzel', Georgia, serif;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  font-size: 1.02rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  text-align: center;
+  animation: vnBannerPop 0.32s cubic-bezier(0.2, 1.15, 0.4, 1);
+}
+
+@keyframes vnBannerPop {
+  from { opacity: 0; transform: scale(0.82) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.vn-result-banner.tier-pre {
+  background: linear-gradient(135deg, rgba(24, 32, 56, 0.95), rgba(45, 58, 99, 0.95));
+  border-color: var(--dlg-accent, #fbbf24);
+  color: var(--dlg-accent, #fbbf24);
+}
+
+.vn-result-banner.tier-win {
+  background: linear-gradient(135deg, rgba(6, 78, 59, 0.95), rgba(16, 185, 129, 0.92));
+  border-color: #a7f3d0;
+  color: #ecfdf5;
+}
+
+.vn-result-banner.tier-lose {
+  background: linear-gradient(135deg, rgba(127, 29, 29, 0.95), rgba(220, 38, 38, 0.9));
+  border-color: #fecaca;
+  color: #fef2f2;
+}
+
+.vn-result-banner.tier-floor {
+  background: linear-gradient(135deg, rgba(180, 83, 9, 0.96), rgba(245, 185, 66, 0.95));
+  border-color: #fef08a;
+  color: #1c1002;
+}
+
+.vn-box {
+  position: relative;
+  background: linear-gradient(165deg, rgba(19, 26, 44, 0.97) 0%, rgba(9, 13, 24, 0.98) 100%);
+  border: 2px solid color-mix(in srgb, var(--dlg-accent, #fbbf24) 72%, #334155);
+  border-radius: 18px;
+  padding: 18px 22px 16px;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.72),
+    0 0 36px color-mix(in srgb, var(--dlg-accent, #fbbf24) 24%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  display: grid;
+  grid-template-columns: 124px 1fr;
+  gap: 18px;
+  align-items: center;
+  cursor: pointer;
+}
+
+.vn-box::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 13px;
+  pointer-events: none;
+}
+
+.vn-portrait-wrap {
+  width: 124px;
+  height: 124px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid var(--dlg-accent, #fbbf24);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--dlg-accent, #fbbf24) 40%, transparent);
+  background: #070a12;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.vn-portrait-wrap svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.vn-portrait-aura {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 80%, color-mix(in srgb, var(--dlg-accent, #fbbf24) 22%, transparent), transparent 65%);
+  pointer-events: none;
+}
+
+.vn-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vn-speaker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vn-speaker-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vn-nameplate {
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 0 12px color-mix(in srgb, var(--dlg-accent, #fbbf24) 50%, transparent);
+}
+
+.vn-meta-chip {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--muted);
+}
+
+.vn-text {
+  font-size: 1.06rem;
+  line-height: 1.62;
+  color: #f4f7ff;
+  min-height: 3.3em;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.vn-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  background: var(--dlg-accent, #fbbf24);
+  vertical-align: -0.15em;
+  margin-left: 3px;
+  animation: vnBlinkCursor 0.7s steps(2, start) infinite;
+}
+
+@keyframes vnBlinkCursor {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.vn-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.vn-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.vn-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.vn-hint {
+  font-size: 0.76rem;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.vn-next-arrow {
+  color: var(--dlg-accent, #fbbf24);
+  animation: vnBounceArrow 0.9s ease-in-out infinite;
+}
+
+@keyframes vnBounceArrow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(2px); }
+}
+
+@media (max-width: 640px) {
+  .vn-box {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 16px;
+  }
+  .vn-portrait-wrap {
+    width: 88px;
+    height: 88px;
+    margin: 0 auto;
+  }
 }

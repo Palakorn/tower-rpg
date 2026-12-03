@@ -375,6 +375,8 @@
 
   root.YgoTower.BattleEffects = {
     show,
+    playSound,
+    startParticles,
     isMuted,
     setMuted,
     toggleMute,
