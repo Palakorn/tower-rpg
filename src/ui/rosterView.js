@@ -122,6 +122,20 @@
       .join('');
   }
 
+  function renderCharacterAvatarHtml(name, role, floor, size) {
+    const AvatarGen = root.YgoTower.AvatarGenerator;
+    if (!AvatarGen || typeof AvatarGen.generateAvatarSvg !== 'function') {
+      return '';
+    }
+    return AvatarGen.generateAvatarSvg({
+      name,
+      role,
+      floor,
+      size,
+      className: 'roster-avatar-svg',
+    });
+  }
+
   function buildRosterRowsHtml(filteredRoster, totalCount, validFloors, Constants, App, DeckEvaluator) {
     if (totalCount === 0) {
       return `<tr><td colspan="6" class="muted">ยังไม่มีตัวละครในคลัง (สามารถเพิ่มทีละคน หรือ Bulk Import ไฟล์ .ydk หลายไฟล์พร้อมกันได้)</td></tr>`;
@@ -148,9 +162,15 @@
               c.deckEval ? '📊 รายละเอียด' : '⚡ ประเมิน'
             }</button>`
           : '';
+        const avatarHtml = renderCharacterAvatarHtml(c.name, currentRole, currentFloor, 34);
         return `
           <tr>
-            <td class="roster-name-cell"><strong>${App.escapeHtml(c.name)}</strong></td>
+            <td class="roster-name-cell">
+              <div class="roster-name-wrap">
+                ${avatarHtml}
+                <strong>${App.escapeHtml(c.name)}</strong>
+              </div>
+            </td>
             <td>
               <select class="roster-inline-select badge-${currentRole}" data-roster-role="${c.id}" aria-label="บทบาทของ ${App.escapeHtml(
                 c.name
@@ -374,13 +394,23 @@
       ? `<ul class="eval-diag-list">${diagnostics.map((d) => `<li>${App.escapeHtml(d)}</li>`).join('')}</ul>`
       : '<p class="muted" style="margin:6px 0 0;">✅ โครงสร้างเด็คสมดุลดี ไม่พบจุดอ่อนสำคัญ</p>';
 
+    const modalAvatarHtml = renderCharacterAvatarHtml(
+      character.name,
+      normalizeRosterRole(character.role),
+      Number(character.preferredFloor) || 1,
+      48
+    );
+
     App.openModal(`
       <div class="eval-modal-header">
-        <div style="min-width:0;">
-          <h3 style="margin:0; overflow-wrap:anywhere;">📊 ผลประเมินเด็ค: ${App.escapeHtml(character.name)}</h3>
-          <div class="muted" style="font-size:0.84rem; margin-top:4px;">
-            Main: ${counts.main ?? '-'} ใบ · Extra: ${counts.extra ?? '-'} ใบ · Side: ${counts.side ?? '-'} ใบ ·
-            กฎ: <strong>${App.escapeHtml(getFormatBadgeLabel(ev.format, DeckEvaluator))}</strong>
+        <div class="roster-modal-title-wrap" style="min-width:0;">
+          ${modalAvatarHtml}
+          <div style="min-width:0;">
+            <h3 style="margin:0; overflow-wrap:anywhere;">📊 ผลประเมินเด็ค: ${App.escapeHtml(character.name)}</h3>
+            <div class="muted" style="font-size:0.84rem; margin-top:4px;">
+              Main: ${counts.main ?? '-'} ใบ · Extra: ${counts.extra ?? '-'} ใบ · Side: ${counts.side ?? '-'} ใบ ·
+              กฎ: <strong>${App.escapeHtml(getFormatBadgeLabel(ev.format, DeckEvaluator))}</strong>
+            </div>
           </div>
         </div>
         <div class="eval-hero-score">
